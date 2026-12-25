@@ -1,37 +1,41 @@
-name: Build
+name: Build Switch NRO
 
 on:
   push:
-    branches:
-    - master
-  pull_request:
+    branches: [ main, master ]
   workflow_dispatch:
 
 jobs:
-  build-unix:
-    name: on ${{ matrix.name }}
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-        - name: Linux
-          os: ubuntu-latest
-        - name: Mac
-          os: macos-latest
+  build-switch:
+    runs-on: ubuntu-latest
+    container:
+      image: devkitpro/devkita64:latest
+
     steps:
-    - uses: actions/checkout@v3
-    - uses: actions/setup-python@v4
-      with:
-        python-version: '3.10'
-    - name: Install dependencies for Linux
-      if: ${{ matrix.name == 'Linux' }}
-      run: |
-        sudo apt update
-        sudo apt install -y libsdl2-dev
-    - name: Install dependencies for Mac
-      if: ${{ matrix.name == 'Mac' }}
-      run: |
-        brew install sdl2 coreutils
-    - name: Build
-      run: make -j$(nproc) zelda3
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Python dependencies
+        run: |
+          apt-get update && apt-get install -y python3 python3-pip python3-pil python3-yaml
+
+      - name: Fix Makefile typo if present
+        run: |
+          find . -name "Makefile*" -exec sed -i 's/–02/-O2/g; s/-02/-O2/g' {} +
+
+      - name: Build NRO for Switch
+        run: |
+          source /etc/profile.d/devkit-env.sh
+          if [ -f "Makefile.switch" ]; then
+            make -f Makefile.switch -j$(nproc)
+          elif [ -f "switch/Makefile" ]; then
+            make -C switch -j$(nproc)
+          else
+            make -j$(nproc)
+          fi
+
+      - name: Upload NRO artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: zelda3-switch-nro
+          path: "**/*.nro"
