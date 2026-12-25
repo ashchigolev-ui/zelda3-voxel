@@ -19,36 +19,29 @@ jobs:
         run: |
           apt-get update && apt-get install -y python3 python3-pip python3-pil python3-yaml cmake
 
-      - name: Fix Makefile typo if present
+      - name: Patch CMakeLists and Makefile for Switch
         run: |
           find . -name "Makefile*" -exec sed -i 's/–02/-O2/g; s/-02/-O2/g' {} +
+          sed -i '/win32/d' CMakeLists.txt
+          echo '
+          if(NINTENDO_SWITCH)
+            nx_generate_nacp(zelda3.nacp NAME "Zelda 3 Voxel" AUTHOR "Port")
+            nx_create_nro(zelda3 NACP zelda3.nacp)
+          endif()
+          ' >> CMakeLists.txt
 
-      - name: Find and Build NRO for Switch
+      - name: Build NRO for Switch
         shell: bash
         run: |
           export DEVKITPRO=/opt/devkitpro
           export DEVKITA64=/opt/devkitpro/devkitA64
           export PATH="$DEVKITPRO/tools/bin:$DEVKITA64/bin:$PATH"
 
-          echo "=== Файлы сборки в репозитории ==="
-          find . -maxdepth 3 \( -iname "*makefile*" -o -iname "CMakeLists.txt" -o -iname "*.sh" \)
-
-          SWITCH_MK=$(find . -maxdepth 3 -iname "*switch*" \( -iname "*makefile*" \) | head -n 1)
-
-          if [ -n "$SWITCH_MK" ]; then
-            echo "Использую $SWITCH_MK"
-            make -C "$(dirname "$SWITCH_MK")" -f "$(basename "$SWITCH_MK")" -j$(nproc)
-          elif [ -f "CMakeLists.txt" ] && [ -f "$DEVKITPRO/cmake/Switch.cmake" ]; then
-            echo "Пробую сборку через CMake для Switch"
-            cmake -B build-switch -DCMAKE_TOOLCHAIN_FILE="$DEVKITPRO/cmake/Switch.cmake"
-            cmake --build build-switch -j$(nproc)
-          else
-            echo "Не найден отдельный файл для Switch. Проверьте список файлов выше."
-            exit 1
-          fi
+          cmake -B build-switch -DCMAKE_TOOLCHAIN_FILE="$DEVKITPRO/cmake/Switch.cmake"
+          cmake --build build-switch -j$(nproc)
 
       - name: Upload NRO artifact
         uses: actions/upload-artifact@v4
         with:
           name: zelda3-switch-nro
-          path: "**/*.nro"
+          path: "build-switch/*.nro"
