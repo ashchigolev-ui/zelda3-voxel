@@ -24,8 +24,11 @@ jobs:
           find . -name "Makefile*" -exec sed -i 's/–02/-O2/g; s/-02/-O2/g' {} +
 
       - name: Build NRO for Switch
+        shell: bash
         run: |
-          source /etc/profile.d/devkit-env.sh
+          if [ -f "/etc/profile.d/devkit-env.sh" ]; then
+            source /etc/profile.d/devkit-env.sh
+          fi
           if [ -f "Makefile.switch" ]; then
             make -f Makefile.switch -j$(nproc)
           elif [ -f "switch/Makefile" ]; then
